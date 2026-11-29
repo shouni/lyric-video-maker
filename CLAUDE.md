@@ -121,6 +121,7 @@ A different approach from the keyframes.zip slideshow. It analyses a song (made 
 - Audio, separated stems, drums.json, rms.npy and videos live in `work/` (not tracked). Demucs randomly shifts its input by default (`--shifts 1`), so reruns vary; do not separate again if it is already done.
 - Text images that do not change per frame are cached per worker (`line_cache`, `trans_cache`, `next_cache`); fade them with `faded()`, which copies, never with `putalpha` on the cached image.
 - macOS multiprocessing uses spawn, so workers call `configure()` again via `Pool(initializer=...)` (module state is not inherited).
+- **`backdrop_hook` is the one extension point** (`configure(..., backdrop_hook=f)`, also on `preview()` and `render_video()`): `render_image()` calls `f(image, t, ctx)` after everything behind the lyrics is drawn and before the instrumental title and the lyrics, and continues with what it returns. It exists so another project can add effects to the picture without touching the text; beatmv never sets one, so with no hook every frame is byte-identical to before. It travels to the workers through `initargs`, so it must pickle (a module-level function or class instance). `render_video(out=...)` keeps a hooked render from overwriting the plain one. Keep the hook generic: effects belong to the caller, not here.
 
 ### keyframes.zip layout
 

@@ -247,9 +247,18 @@ class Ctx:
 C = None
 
 
-def configure(song_dir, scale, portrait=False, clip=None):
+def configure(song_dir, scale, portrait=False, clip=None, backdrop_hook=None):
+    """Load the song and set up drawing. backdrop_hook, if given, is called by render_image() as
+    backdrop_hook(image, t, ctx) once everything behind the lyrics is drawn (background, motion
+    graphics, waveform, header, timeline) and before the lyrics and the instrumental title, and
+    returns the image to continue with. It lets another project add effects to the picture
+    without touching the text; beatmv itself never sets one.
+
+    Frames are drawn in worker processes, so the hook must be picklable: a module-level function,
+    or an instance of a module-level class."""
     global C
     C = Ctx(songmod.load(song_dir), scale, portrait, clip)
+    C.backdrop_hook = backdrop_hook
     return C
 
 
@@ -660,6 +669,8 @@ def render_image(t):
     draw_header(d2, t)
     draw_timeline(d2, t)
     base.alpha_composite(top)
+    if C.backdrop_hook is not None:
+        base = C.backdrop_hook(base, t, C)
     draw_instrumental(base, t)
     draw_lyrics(base, t)
 
@@ -674,8 +685,8 @@ def render_frame(n):
     return render_image(n / FPS).tobytes()
 
 
-def _init_worker(song_dir, scale, portrait, clip):
-    configure(song_dir, scale, portrait, clip)
+def _init_worker(song_dir, scale, portrait, clip, backdrop_hook):
+    configure(song_dir, scale, portrait, clip, backdrop_hook)
 
 
 def output_path(song, scale, portrait=False, clip=None):
@@ -701,8 +712,8 @@ def clip_span(song, start, end):
     return (t0, t1)
 
 
-def preview(song_dir, scale, times, portrait=False):
-    configure(song_dir, scale, portrait)
+def preview(song_dir, scale, times, portrait=False, backdrop_hook=None):
+    configure(song_dir, scale, portrait, backdrop_hook=backdrop_hook)
     paths = []
     for s in times:
         p = C.song.work(f"preview_portrait_{s}.jpg" if portrait else f"preview_{s}.jpg")
@@ -711,18 +722,21 @@ def preview(song_dir, scale, times, portrait=False):
     return paths
 
 
-def render_video(song_dir, scale, portrait=False, clip=None):
-    """Render the song, or only the span `clip` = (start s, end s), and mux it with the audio."""
+def render_video(song_dir, scale, portrait=False, clip=None, backdrop_hook=None, out=None):
+    """Render the song, or only the span `clip` = (start s, end s), and mux it with the audio.
+    backdrop_hook is as in configure(); out overrides the output path (a render with a hook should
+    not overwrite the plain one)."""
     require_ffmpeg("ffmpeg")
-    configure(song_dir, scale, portrait, clip)
+    configure(song_dir, scale, portrait, clip, backdrop_hook)
     song = C.song
     t0, t1 = C.T0, C.T1
     first = round(t0 * FPS)
     frames = round((t1 - t0) * FPS)
     print(f"{frames} frames  {C.W}x{C.H}")
-    out = output_path(song, scale, portrait, clip)
+    custom_out = out is not None
+    out = out or output_path(song, scale, portrait, clip)
     # the full landscape render keeps its old intermediate name; the others sit next to their output
-    silent = out[:-4] + "_video.mp4" if portrait or clip else song.work(f"mv_video_{C.H}p.mp4")
+    silent = out[:-4] + "_video.mp4" if portrait or clip or custom_out else song.work(f"mv_video_{C.H}p.mp4")
     enc = subprocess.Popen(
         ["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24",
          "-s", f"{C.W}x{C.H}", "-r", str(FPS), "-i", "-",
@@ -731,7 +745,8 @@ def render_video(song_dir, scale, portrait=False, clip=None):
          "-pix_fmt", "yuv420p", silent],
         stdin=subprocess.PIPE,
     )
-    with Pool(os.cpu_count(), initializer=_init_worker, initargs=(song_dir, scale, portrait, clip)) as pool:
+    init = (song_dir, scale, portrait, clip, backdrop_hook)
+    with Pool(os.cpu_count(), initializer=_init_worker, initargs=init) as pool:
         for k, buf in enumerate(pool.imap(render_frame, range(first, first + frames), chunksize=8)):
             enc.stdin.write(buf)
             if k % 600 == 0:
