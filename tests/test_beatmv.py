@@ -13,6 +13,7 @@ import sys
 import numpy as np
 import pysubs2
 import pytest
+from PIL import Image
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, REPO)
@@ -199,9 +200,8 @@ def test_srt_starts_at_first_sung_token_and_never_overlaps(tmp_path):
 
 # --------------------------------------------------------------------------- render scale
 
-@pytest.mark.parametrize("scale", [1, 2])
-def test_render_scales_the_whole_frame(tmp_path, scale):
-    # put analyze's output (hits and loudness) in a temp directory and draw the made-up song mid-chorus
+def fixture_song_dir(tmp_path):
+    """The made-up song with analyze's output (hits and loudness) in a temp directory."""
     work = tmp_path / "work"
     work.mkdir()
     (work / "drums.json").write_text(json.dumps({"kick": [6.0, 6.5, 7.0], "snare": [6.5]}))
@@ -212,12 +212,54 @@ def test_render_scales_the_whole_frame(tmp_path, scale):
     (song_dir / "song.toml").write_text(toml)
     for name in ("beats.json", "lyrics.ass"):
         (song_dir / name).write_bytes(open(os.path.join(FIXTURE, name), "rb").read())
+    return str(song_dir)
 
+
+@pytest.mark.parametrize("scale", [1, 2])
+def test_render_scales_the_whole_frame(tmp_path, scale):
+    # draw the made-up song mid-chorus
     from beatmv import render
 
-    render.configure(str(song_dir), scale)
+    render.configure(fixture_song_dir(tmp_path), scale)
     img = render.render_image(7.1)
     assert img.size == (1920 * scale, 1080 * scale)
+
+
+def blank_backdrop(image, t, ctx):
+    """A hook that replaces everything behind the lyrics with black (module level, so it pickles)."""
+    blank_backdrop.calls.append((image.size, t, ctx.W))
+    return Image.new("RGBA", image.size, (0, 0, 0, 255))
+
+
+blank_backdrop.calls = []
+
+
+def test_backdrop_hook_runs_behind_the_lyrics(tmp_path):
+    from beatmv import render
+
+    song_dir = fixture_song_dir(tmp_path)
+    render.configure(song_dir, 1)
+    plain = render.render_image(7.1)
+
+    blank_backdrop.calls.clear()
+    render.configure(song_dir, 1, backdrop_hook=blank_backdrop)
+    hooked = render.render_image(7.1)
+    assert blank_backdrop.calls == [((1920, 1080), 7.1, 1920)]
+    # the backdrop is gone, but the lyrics are still drawn on top of it
+    assert hooked.tobytes() != plain.tobytes()
+    assert hooked.getbbox() is not None
+    lyric_band = hooked.crop((0, render.C.LYRIC_Y - 60, 1920, render.C.LYRIC_Y + 60))
+    assert lyric_band.getextrema() != ((0, 0), (0, 0), (0, 0))
+
+
+def test_no_hook_leaves_the_frame_as_it_was(tmp_path):
+    from beatmv import render
+
+    song_dir = fixture_song_dir(tmp_path)
+    render.configure(song_dir, 1)
+    a = render.render_image(7.1).tobytes()
+    render.configure(song_dir, 1, backdrop_hook=None)
+    assert render.render_image(7.1).tobytes() == a
 
 
 # --------------------------------------------------------------------------- colours (styles/ shared with burn_subs)
