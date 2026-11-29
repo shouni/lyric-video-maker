@@ -792,6 +792,18 @@ def test_suno_kana_starts_each_kanji_at_its_reading():
     assert warnings == []
 
 
+def test_suno_kana_skips_punctuation_in_what_suno_sang():
+    from beatmv import suno_kana
+
+    # Suno returns an English hook as written, "!" included; the "!" is drawn but not a sung character
+    words = [_w("[Chorus]\nGo", 1.0, 1.4), _w(" on!", 1.4, 2.0), _w(" Run,", 2.0, 2.4), _w(" run", 2.4, 2.8)]
+    subs, warnings = suno_kana.lines_to_ass(["Go on! Run, run"], words)
+    starts = _starts(subs)
+    assert "".join(t for t, _ in starts).replace(" ", "") == "Goon!Run,run"
+    assert starts[0] == ("G", 1.0)
+    assert warnings == []
+
+
 def test_suno_kana_matches_particles_as_sung():
     from beatmv import suno_kana
 

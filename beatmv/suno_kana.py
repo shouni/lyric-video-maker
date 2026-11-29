@@ -50,6 +50,14 @@ def _katakana(s):
     return "".join(chr(ord(c) + 0x60) if "ぁ" <= c <= "ゖ" else c for c in s)
 
 
+def _sung_chars(text):
+    """The characters of Suno's text that are sung. Punctuation is drawn but not sung, so it is not a mora
+    either: Suno returns an English hook as written ("Go on! Go on!"), and counting its "!" left those
+    lines unmatched (a Japanese song with an English hook, 2026-11-30). Spaces were already dropped;
+    _SILENT covers both."""
+    return [c for c in text if not _SILENT.match(c)]
+
+
 def sung_lines(words):
     """Suno's words as lines of morae: [[(kana, start s, end s), ...], ...].
 
@@ -63,7 +71,7 @@ def sung_lines(words):
         start, end = float(w["start_s"]), float(w["end_s"])
         # characters of the previous line that arrived with a word starting the next one (`リ\nト`). A word
         # whose newlines lead nowhere (`オ\n\n[Outro]`, the last word) keeps its own timing
-        head = [c for c in parts[0] if not c.isspace()]
+        head = _sung_chars(parts[0])
         if not any(part.strip() for part in parts[1:]):
             parts = parts[:1]
         if len(parts) > 1 and head and lines:
@@ -74,7 +82,7 @@ def sung_lines(words):
             head = []
         body = head
         for part in parts[1:]:
-            chars = [c for c in part if not c.isspace()]
+            chars = _sung_chars(part)
             if chars:
                 lines.append([])
                 body = chars
