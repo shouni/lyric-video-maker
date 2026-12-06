@@ -10,12 +10,12 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "lyric-video-maker"
-version = "1.0.15"  # keep in step with the git tag (v1.0.15)
+version = "1.0.16"  # keep in step with the git tag (v1.0.16)
 description = "Turn a song into a music video with karaoke lyrics"
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.12"
-dependencies = ["pysubs2>=1.9", "pillow>=13"]
+dependencies = ["pysubs2>=1.9", "pillow>=13", "budoux>=0.10"]
 
 [project.optional-dependencies]
 align = ["stable-ts>=2.19"]
