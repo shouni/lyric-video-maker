@@ -120,7 +120,7 @@ It analyses the song and draws, frame by frame with Pillow, a ring that widens o
 - `--style-file style.json` overrides the drawing style. Presets live in `styles/` (`rock.json` / `minimal.json` / `ballad.json` / `karaoke_blue.json`). `karaoke_blue` is the palette of my music videos (light blue #8FE3FF, white, navy outline).
 - `"mode": "line"` shows **one line without karaoke highlighting**. It is faster than karaoke because the state changes only per line.
 - Placement (`position`: top/center/bottom), letter spacing (`letter_spacing`) and a background box (`box`) work **in both modes**: karaoke and line mode share one placement routine, so a style looks the same with or without highlighting.
-- Lines that do not fit are **adjusted automatically**: first it shrinks the font on one line, and when the shrink would go below 70 % it **wraps into two lines** (at a space for English, at the best-balanced character boundary for Japanese). Karaoke mode follows the same rule but splits only between `\k` segments, never inside one.
+- Lines that do not fit are **adjusted automatically**: first it shrinks the font on one line, and when the shrink would go below 70 % it **wraps into two lines** (at a space for English; for Japanese, at the best-balanced boundary between phrases found by [BudouX](https://github.com/google/budoux), so a word is not cut in two, and at any character only when the line is one long phrase). Karaoke mode follows the same rule but splits only between `\k` segments, never inside one.
 - Pixel values (`font_size` / `margin_v` / `outline` / `letter_spacing` / `box.pad`) are given **in the ASS file's `PlayResY` units** (1080 when the file does not say) and scaled to the real resolution. Colours are `#RRGGBB`. An invalid `mode`, `position`, colour, `font` or `font_index` warns and falls back to the default; numbers are not checked, so a non-numeric size stops with an error.
 
 ```json
@@ -182,6 +182,7 @@ pip install "lyric-video-maker[align] @ git+https://github.com/shouni/lyric-vide
 | [stable-ts](https://github.com/jianfch/stable-ts) | Character-level alignment with Whisper |
 | [Pillow](https://pillow.readthedocs.io/) | Drawing subtitles onto PNG images |
 | [pysubs2](https://pysubs2.readthedocs.io/) | Parsing ASS subtitles and styles |
+| [BudouX](https://github.com/google/budoux) | Phrase boundaries for wrapping Japanese lines |
 | [ffmpeg](https://ffmpeg.org/) | Video encoding and audio muxing (system install) |
 | [Demucs](https://github.com/adefossez/demucs) | Drum separation for beatmv |
 | [librosa](https://librosa.org/) | Hit detection and loudness for beatmv |
@@ -278,7 +279,7 @@ python3 make_cover.py output/output.mp4 --title "Song Title"
 
 #### beatmv
 
-- **`--portrait` draws the same song in 9:16 for Shorts** (1080x1920 by default, `--scale 2` for 2160x3840). The header sits below the Shorts top bar and the timeline above the bottom UI. A lyric or translation that is still too wide at the smallest text size wraps into two rows (between words for English), and the rows fill one after the other. If the lyric and its translation together would reach the timeline, the block moves up by what would overlap.
+- **`--portrait` draws the same song in 9:16 for Shorts** (1080x1920 by default, `--scale 2` for 2160x3840). The header sits below the Shorts top bar and the timeline above the bottom UI. A lyric or translation that is still too wide at the smallest text size wraps into two rows (between words for English, between phrases for Japanese), and the rows fill one after the other. If the lyric and its translation together would reach the timeline, the block moves up by what would overlap.
 - **`--from` / `--to` render only part of the song**, in either layout: a few seconds to check a change without rendering the whole song in 4K, or the span of a Short. A clip cut out of the middle fades in over 0.08 s and out over 1.4 s (picture and audio); an end that coincides with the song's keeps the song's fade. The file is named after the span (`mv_<slug>_portrait_132-198.2.mp4`).
 
 #### align_subtitles.py

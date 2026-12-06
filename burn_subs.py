@@ -9,6 +9,8 @@ mode="line" shows one line without karaoke highlighting.
 """
 
 import argparse
+import functools
+import itertools
 import json
 import os
 import re
@@ -20,6 +22,7 @@ import zipfile
 from dataclasses import dataclass
 from typing import Any
 
+import budoux
 from PIL import Image, ImageDraw, ImageFont
 import pysubs2
 
@@ -196,14 +199,38 @@ def measure_line(draw, text, font, spacing):
     return draw.textlength(text, font=font)
 
 
+def phrase_boundaries(text):
+    """Character offsets in text where BudouX allows a Japanese line break, i.e. between phrases (文節).
+
+    Splitting at any character boundary broke words in two: 誰もいない椅子の向こうへ came out as
+    誰もいな / い椅子の向こうへ. BudouX's phrases keep a word with its particle (椅子の / 向こうへ).
+    """
+    offsets, pos = set(), 0
+    for chunk in _ja_parser().parse(text)[:-1]:
+        pos += len(chunk)
+        offsets.add(pos)
+    return offsets
+
+
+@functools.cache
+def _ja_parser():
+    return budoux.load_default_japanese_parser()
+
+
 def best_split_index(draw, units, font, spacing):
     """Return where to split a list of text units (single characters or \\k segments) into two lines.
 
     Picks the split that minimises the measured width of the longer line. If some units end in a space,
-    only the points right after them are candidates (English words are not split); otherwise every boundary
-    is (Japanese lyrics). Units themselves are never split. Returns None when every split leaves one side empty.
+    only the points right after them are candidates (English words are not split). Otherwise (Japanese
+    lyrics) the candidates are the unit boundaries that fall between BudouX phrases, and every boundary
+    only when no phrase boundary lines up with one (a single long phrase, or \\k segments that straddle
+    every phrase). Units themselves are never split. Returns None when every split leaves one side empty.
     """
     candidates = [i + 1 for i, u in enumerate(units[:-1]) if u.endswith(" ")]
+    if not candidates:
+        allowed = phrase_boundaries("".join(units))
+        ends = itertools.accumulate(len(u) for u in units[:-1])
+        candidates = [i + 1 for i, end in enumerate(ends) if end in allowed]
     if not candidates:
         candidates = list(range(1, len(units)))
     best_idx, best_w = None, None

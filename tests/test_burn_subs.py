@@ -248,6 +248,20 @@ class TestLayout:
         idx = bs.best_split_index(draw, units, font, 0)
         assert 0 < idx < len(units)
 
+    def test_best_split_index_keeps_japanese_words_whole(self, draw, font):
+        # A split at any character came out as 誰もいな / い椅子の向こうへ (2026-12-07)
+        units = list("誰もいない椅子の向こうへ")
+        idx = bs.best_split_index(draw, units, font, 0)
+        assert "".join(units[:idx]) in ("誰もいない", "誰もいない椅子の")
+
+    def test_best_split_index_keeps_japanese_words_whole_across_karaoke_segments(self, draw, font):
+        units = ["誰も", "いない", "椅", "子", "の向こう", "へ"]
+        idx = bs.best_split_index(draw, units, font, 0)
+        assert "".join(units[:idx]) in ("誰もいない", "誰もいない椅子の")
+
+    def test_phrase_boundaries_are_character_offsets_between_phrases(self):
+        assert bs.phrase_boundaries("ひとくちの熱を胸に抱き") == {5, 7, 9}
+
     def test_best_split_index_is_none_when_nothing_can_be_split(self, draw, font):
         assert bs.best_split_index(draw, ["あ"], font, 0) is None
 
