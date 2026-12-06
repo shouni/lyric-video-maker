@@ -566,6 +566,23 @@ def test_a_line_too_wide_for_portrait_wraps_into_two_rows_between_words(tmp_path
     assert all(len(render.line_images(k)) == 1 for k in range(i))
 
 
+JA_LONG = "誰もいない階段を降りて冷たい朝の空気を胸いっぱいに吸い込んで歩き出す"
+JA_LINE = "".join(rf"{{\k20}}{ch}" for ch in JA_LONG)
+
+
+def test_a_long_japanese_line_wraps_between_phrases_in_portrait(tmp_path):
+    # Splitting at any character broke words in two (誰もいな / い…); rows now break between BudouX phrases
+    import burn_subs
+    from beatmv import render
+
+    song_dir = fixture_song(tmp_path, extra_events=[(20000, 23000, JA_LINE)])
+    C = render.configure(song_dir, 1, portrait=True)
+    rows = render.line_images(len(C.lines) - 1)
+    assert len(rows) == 2
+    cut = rows[0][4]
+    assert cut in burn_subs.phrase_boundaries(JA_LONG)
+
+
 def test_wrapped_rows_fill_one_after_the_other(tmp_path):
     from beatmv import render
 
