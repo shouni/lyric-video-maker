@@ -67,6 +67,7 @@ flowchart LR
 Music videos on YouTube rendered with beatmv (music: Digital Armor Style, made with Suno):
 
 - [Work Tempo Vol. 1: Liquid Drum & Bass for Work & Focus (47 min non-stop mix, Japanese vocals with English lines)](https://www.youtube.com/watch?v=6kTH1EM2W_4)
+- [Lantern Road: Fantasy Orchestral for Reading & Focus (43 min non-stop mix, English vocals with Japanese lines)](https://www.youtube.com/watch?v=lSeAizhuOVg)
 
 ---
 

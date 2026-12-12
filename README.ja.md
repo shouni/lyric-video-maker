@@ -67,6 +67,7 @@ flowchart LR
 beatmv で書き出し、YouTube で公開している動画です（音楽: Digital Armor Style、Suno で制作）。
 
 - [Work Tempo Vol. 1：集中できるドラムンベース（47 分のノンストップ・ミックス、日本語の歌と英訳）](https://www.youtube.com/watch?v=6kTH1EM2W_4)
+- [Lantern Road：読書と集中のためのファンタジー・オーケストラ（43 分のノンストップ・ミックス、英語の歌と日本語訳）](https://www.youtube.com/watch?v=lSeAizhuOVg)
 
 ---
 
