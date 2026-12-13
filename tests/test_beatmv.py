@@ -404,6 +404,14 @@ def test_wave_defaults_to_mix_and_rejects_unknown(tmp_path):
         songmod.load(write_song(tmp_path, wave='"drums"'))
 
 
+def test_dots_keep_the_layout_count_unless_set(tmp_path):
+    assert songmod.load(write_song(tmp_path)).dots is None, "existing songs keep the layout's dots"
+    assert songmod.load(write_song(tmp_path, dots="0")).dots == 0
+    for bad in ("-1", "1.5", "true"):
+        with pytest.raises(ValueError, match="dots"):
+            songmod.load(write_song(tmp_path, dots=bad))
+
+
 def test_hook_weight_eases_in_and_out_around_hook_lines(monkeypatch):
     from types import SimpleNamespace
 
