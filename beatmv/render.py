@@ -219,7 +219,7 @@ class Ctx:
         self.next_cache = {}
         rnd = random.Random(7)
         self.dots = [(rnd.uniform(0, self.W), rnd.uniform(0, self.H), rnd.uniform(0.3, 1.0),
-                      px(rnd.uniform(1.5, 3.5))) for _ in range(L.dots)]
+                      px(rnd.uniform(1.5, 3.5))) for _ in range(L.dots if song.dots is None else song.dots)]
 
     def px(self, v):
         """Convert a design-px value (see Layout) to the render resolution."""

@@ -41,6 +41,9 @@ class Song:
     thumbnail_window: tuple[float, float] = (0.0, 0.0)
     bass_band: bool = False  # show a bass loudness band under the waveform (needs the Demucs 4-stem split)
     wave: str = "mix"  # waveform source: mix = everything but drums, vocals = voice only (needs the 4-stem split)
+    # number of drifting background dots; None keeps the layout's own (140 landscape, 90 portrait). 0 turns them
+    # off for a backdrop that brings its own particles (snow falling against dots rising reads as two weathers)
+    dots: int | None = None
     # translation (a text file in song_dir, one line per subtitle line). When set, it is shown under each line
     # and the next-line preview is hidden
     translation: str = ""
@@ -77,6 +80,10 @@ def load(song_dir):
     if not os.path.exists(os.path.join(REPO, "styles", f"{style}.json")):
         raise ValueError(f"style not found: styles/{style}.json")
 
+    dots = d.get("dots")
+    if dots is not None and (isinstance(dots, bool) or not isinstance(dots, int) or dots < 0):
+        raise ValueError(f"dots must be a whole number >= 0: {dots!r}")
+
     duration = float(d["duration"])
     snare_rolls = [(float(a), float(b)) for a, b in d.get("snare_rolls", [])]
     for a, b in snare_rolls:
@@ -104,6 +111,7 @@ def load(song_dir):
         thumbnail_window=(float(thumb[0]), float(thumb[1])),
         bass_band=bool(d.get("bass_band", False)),
         wave=wave,
+        dots=dots,
         translation=os.path.join(song_dir, d["translation"]) if d.get("translation") else "",
         snare_rolls=snare_rolls,
     )
