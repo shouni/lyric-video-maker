@@ -84,7 +84,12 @@ It analyses the song and draws, frame by frame with Pillow, a ring that widens o
 - **`dnb` takes kicks and ghost notes out of the snare row.** Kicks use the `rock` rule; the snare row drops hits that coincide with a kick and hits with a weak attack (ghost notes, hats). Those are shown on the snare row as small light-blue stars and do not light the centre line (smaller than a strong snare's square, still visible at phone size). Across six DnB songs, snare flashes per bar fell from 2.5–3.4 to 1.3–1.8, and more of them land on beats 2 and 4 (half-time songs hit beat 3, so they do not change).
 - **Bass is shown as a band of loudness** (only with `bass_band = true`). Demucs's 4-stem split isolates the bass, and a horizontal band under the waveform grows and shrinks with its loudness. It is not drawn as hits because an off-beat bass line has few clear attacks and only part of what plays was picked up.
 - **The drifting background dots can be turned off** with `dots = 0` in song.toml (or set to another count; unset keeps 140 in landscape and 90 in portrait). Use it when a backdrop brings its own particles, such as falling snow, which reads as a second weather next to dots that rise.
-- **Choose the waveform source with `wave`**: `mix` (everything except drums, default) or `vocals` (voice only; needs the Demucs 4-stem split).
+- **Choose the waveform source with `wave`**: `mix` (everything except drums, default) or `vocals` (voice only; needs the Demucs 4-stem split). `off` draws no waveform.
+- **When a backdrop draws its own scene, beatmv's decorations can be reduced.** Unset, each keeps the old look.
+  - `grid = false`: no background grid, which reads as graph paper over a sky or a road.
+  - `wave = "off"`: no waveform, which would cross a scene's horizon.
+  - `perc_lines = false`: no vertical lines opening from the centre on snare (percussion) hits. Without the waveform they float alone in the picture. The timeline still shows the hits.
+  - `kick_ring`: the kick ring's brightness, as a multiple of the default (0 to 2, default 1). With the waveform off, the ring and the timeline are all that show the beat, so it can be made a little brighter.
 
 #### Lyric timing
 

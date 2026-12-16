@@ -412,6 +412,22 @@ def test_dots_keep_the_layout_count_unless_set(tmp_path):
             songmod.load(write_song(tmp_path, dots=bad))
 
 
+def test_wave_can_be_turned_off(tmp_path):
+    assert songmod.load(write_song(tmp_path, wave='"off"')).wave == "off"
+
+
+def test_grid_kick_ring_and_perc_lines_keep_the_old_look_unless_set(tmp_path):
+    song = songmod.load(write_song(tmp_path))
+    assert (song.grid, song.kick_ring, song.perc_lines) == (True, 1.0, True), "existing songs look the same"
+    song = songmod.load(write_song(tmp_path, grid="false", kick_ring="1.4", perc_lines="false"))
+    assert (song.grid, song.kick_ring, song.perc_lines) == (False, 1.4, False)
+    assert songmod.load(write_song(tmp_path, kick_ring="2")).kick_ring == 2.0, "a whole number is accepted"
+    for key, bad in (("grid", '"no"'), ("grid", "0"), ("perc_lines", "1"), ("kick_ring", "-0.1"),
+                     ("kick_ring", "2.5"), ("kick_ring", "true"), ("kick_ring", '"1.4"')):
+        with pytest.raises(ValueError, match=key):
+            songmod.load(write_song(tmp_path, **{key: bad}))
+
+
 def test_hook_weight_eases_in_and_out_around_hook_lines(monkeypatch):
     from types import SimpleNamespace
 

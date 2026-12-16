@@ -16,7 +16,7 @@ REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 
 DRUM_RULES = ("rock", "edm", "trance", "dnb")
 LYRICS_ALIGNERS = ("suno", "suno_kana", "whisper", "hybrid")
-WAVE_SOURCES = ("mix", "vocals")
+WAVE_SOURCES = ("mix", "vocals", "off")
 
 
 @dataclass
@@ -40,10 +40,20 @@ class Song:
     fade_out: float = 2.5
     thumbnail_window: tuple[float, float] = (0.0, 0.0)
     bass_band: bool = False  # show a bass loudness band under the waveform (needs the Demucs 4-stem split)
-    wave: str = "mix"  # waveform source: mix = everything but drums, vocals = voice only (needs the 4-stem split)
+    # waveform source: mix = everything but drums, vocals = voice only (needs the 4-stem split), off = no waveform
+    # (for a backdrop whose horizon sits where the waveform would cross it)
+    wave: str = "mix"
+    # brightness of the kick ring, as a multiple of the default (0 hides it, at most 2)
+    kick_ring: float = 1.0
+    # the snare / percussion lines that open left and right from the centre. Off for a backdrop with no waveform,
+    # where the lines stand alone in the picture
+    perc_lines: bool = True
     # number of drifting background dots; None keeps the layout's own (140 landscape, 90 portrait). 0 turns them
     # off for a backdrop that brings its own particles (snow falling against dots rising reads as two weathers)
     dots: int | None = None
+    # the faint square grid on the background. Off for a backdrop that draws its own scene (a street, a sky),
+    # where the grid reads as graph paper over the picture
+    grid: bool = True
     # translation (a text file in song_dir, one line per subtitle line). When set, it is shown under each line
     # and the next-line preview is hidden
     translation: str = ""
@@ -84,6 +94,18 @@ def load(song_dir):
     if dots is not None and (isinstance(dots, bool) or not isinstance(dots, int) or dots < 0):
         raise ValueError(f"dots must be a whole number >= 0: {dots!r}")
 
+    kick_ring = d.get("kick_ring", 1.0)
+    if isinstance(kick_ring, bool) or not isinstance(kick_ring, (int, float)) or not 0 <= kick_ring <= 2:
+        raise ValueError(f"kick_ring must be a number from 0 to 2: {kick_ring!r}")
+
+    perc_lines = d.get("perc_lines", True)
+    if not isinstance(perc_lines, bool):
+        raise ValueError(f"perc_lines must be true or false: {perc_lines!r}")
+
+    grid = d.get("grid", True)
+    if not isinstance(grid, bool):
+        raise ValueError(f"grid must be true or false: {grid!r}")
+
     duration = float(d["duration"])
     snare_rolls = [(float(a), float(b)) for a, b in d.get("snare_rolls", [])]
     for a, b in snare_rolls:
@@ -112,6 +134,9 @@ def load(song_dir):
         bass_band=bool(d.get("bass_band", False)),
         wave=wave,
         dots=dots,
+        grid=grid,
+        kick_ring=float(kick_ring),
+        perc_lines=perc_lines,
         translation=os.path.join(song_dir, d["translation"]) if d.get("translation") else "",
         snare_rolls=snare_rolls,
     )
