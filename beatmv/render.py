@@ -729,10 +729,11 @@ def preview(song_dir, scale, times, portrait=False, backdrop_hook=None):
     return paths
 
 
-def render_video(song_dir, scale, portrait=False, clip=None, backdrop_hook=None, out=None):
+def render_video(song_dir, scale, portrait=False, clip=None, backdrop_hook=None, out=None, workers=None):
     """Render the song, or only the span `clip` = (start s, end s), and mux it with the audio.
     backdrop_hook is as in configure(); out overrides the output path (a render with a hook should
-    not overwrite the plain one)."""
+    not overwrite the plain one). workers is how many frames are drawn at once (default: one per CPU
+    core); fewer can be faster at 4K when memory is short, since each worker holds full-size frames."""
     require_ffmpeg("ffmpeg")
     configure(song_dir, scale, portrait, clip, backdrop_hook)
     song = C.song
@@ -753,7 +754,7 @@ def render_video(song_dir, scale, portrait=False, clip=None, backdrop_hook=None,
         stdin=subprocess.PIPE,
     )
     init = (song_dir, scale, portrait, clip, backdrop_hook)
-    with Pool(os.cpu_count(), initializer=_init_worker, initargs=init) as pool:
+    with Pool(workers or os.cpu_count(), initializer=_init_worker, initargs=init) as pool:
         for k, buf in enumerate(pool.imap(render_frame, range(first, first + frames), chunksize=8)):
             enc.stdin.write(buf)
             if k % 600 == 0:
