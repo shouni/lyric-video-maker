@@ -24,6 +24,9 @@ def main():
     r.add_argument("--to", dest="end", type=float, metavar="SEC", help="render only up to this time")
     r.add_argument("--preview", help="write only stills at these times (seconds, comma-separated; "
                                      "not with --from / --to)")
+    r.add_argument("--workers", type=int, metavar="N",
+                   help="frames drawn at once (default: one per CPU core; fewer can be faster at 4K "
+                        "when memory is short)")
 
     s = sub.add_parser("srt", help="write SRT subtitles for YouTube")
     s.add_argument("song_dir")
@@ -64,7 +67,7 @@ def main():
                 clip = render.clip_span(song, args.start, args.end)
             except ValueError as exc:
                 ap.error(str(exc))
-            print(render.render_video(args.song_dir, scale, args.portrait, clip))
+            print(render.render_video(args.song_dir, scale, args.portrait, clip, workers=args.workers))
     elif args.cmd == "srt":
         out = song.work(f"{song.slug}.srt")
         lines = lyrics.load_lines(song.lyrics, song.lyrics_aligner)

@@ -226,12 +226,14 @@ class Ctx:
         return v * self.S
 
     def _background(self):
-        """Vertical gradient plus a faint grid (static)."""
+        """Vertical gradient plus a faint grid (static; the song can turn the grid off)."""
         W, H, px = self.W, self.H, self.px
         g = np.linspace(0, 1, H)[:, None]
         top, bot = np.array(self.pal.background_top), np.array(self.pal.outline)
         arr = (top * (1 - g) + bot * g)[:, None, :].repeat(W, axis=1)
         im = Image.fromarray(arr.astype(np.uint8), "RGB").convert("RGBA")
+        if not self.song.grid:
+            return im
         # drawing straight onto an opaque image ignores alpha and makes lines opaque, so draw on a layer and composite
         grid = Image.new("RGBA", (W, H), (0, 0, 0, 0))
         d = ImageDraw.Draw(grid)
@@ -411,7 +413,9 @@ def mix_rgb(a, b, w):
 def draw_wave(d, t, chorus):
     """The waveform. Its amplitude follows the RMS chosen by song.wave (mix = all but drums, vocals = voice only);
     its shape is a slowly changing sum of sines (not the real waveform).
-    It leans to hook_color while a hook line is sung."""
+    It leans to hook_color while a hook line is sung. song.wave = "off" draws nothing."""
+    if C.song.wave == "off":
+        return
     px = C.px
     color = mix_rgb(C.pal.accent, C.pal.hook, hook_weight(t))
     fi = min(int(t * FPS), len(C.rms) - 1)
@@ -435,13 +439,16 @@ def draw_kicks(d, t, chorus):
     for dt in recent(C.kick, t, 0.5):
         u = dt / 0.5
         r = C.px(70) + C.RING_REACH * ease_out(u)
-        a = int((150 if chorus else 110) * (1 - u) ** 2)
+        a = min(255, int((150 if chorus else 110) * C.song.kick_ring * (1 - u) ** 2))
         cx, cy = C.CENTER
         d.ellipse([cx - r, cy - r, cx + r, cy + r], outline=C.pal.accent + (a,), width=C.px(3))
 
 
 def draw_percs(d, t):
-    """Snare / percussion: vertical lines opening left and right from the centre (gone after 0.35 s)."""
+    """Snare / percussion: vertical lines opening left and right from the centre (gone after 0.35 s).
+    song.perc_lines = false draws nothing (the timeline still shows the hits)."""
+    if not C.song.perc_lines:
+        return
     for dt in recent(C.perc, t, 0.35):
         u = dt / 0.35
         off = C.px(40) + C.SNARE_SPREAD * ease_out(u)
@@ -722,10 +729,11 @@ def preview(song_dir, scale, times, portrait=False, backdrop_hook=None):
     return paths
 
 
-def render_video(song_dir, scale, portrait=False, clip=None, backdrop_hook=None, out=None):
+def render_video(song_dir, scale, portrait=False, clip=None, backdrop_hook=None, out=None, workers=None):
     """Render the song, or only the span `clip` = (start s, end s), and mux it with the audio.
     backdrop_hook is as in configure(); out overrides the output path (a render with a hook should
-    not overwrite the plain one)."""
+    not overwrite the plain one). workers is how many frames are drawn at once (default: one per CPU
+    core); fewer can be faster at 4K when memory is short, since each worker holds full-size frames."""
     require_ffmpeg("ffmpeg")
     configure(song_dir, scale, portrait, clip, backdrop_hook)
     song = C.song
@@ -746,7 +754,7 @@ def render_video(song_dir, scale, portrait=False, clip=None, backdrop_hook=None,
         stdin=subprocess.PIPE,
     )
     init = (song_dir, scale, portrait, clip, backdrop_hook)
-    with Pool(os.cpu_count(), initializer=_init_worker, initargs=init) as pool:
+    with Pool(workers or os.cpu_count(), initializer=_init_worker, initargs=init) as pool:
         for k, buf in enumerate(pool.imap(render_frame, range(first, first + frames), chunksize=8)):
             enc.stdin.write(buf)
             if k % 600 == 0:
