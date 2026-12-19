@@ -18,7 +18,7 @@ English | [日本語](README.ja.md)
 **Lyric Video Maker** is a set of Python tools that turn a song into a music video with karaoke lyrics. There are two ways to use it.
 
 - **beatmv (a music video drawn from the audio)**: no image assets. It analyses the song and draws kicks, snares and lyrics frame by frame, plus an optional bass band (4K by default). → [beatmv](#-beatmv-a-music-video-drawn-from-the-audio)
-- **Karaoke music video from a keyframe ZIP**: builds an **MP4 with karaoke subtitles** from an audio file (mp3, wav, …) and a ZIP of keyframes. The ZIP comes from [ap-mv](https://github.com/shouni/ap-mv), or you can build one by hand (see [ZIP layout](#-zip-layout)). It can also burn subtitles onto a finished music video.
+- **Karaoke music video from a keyframe ZIP**: builds an **MP4 with karaoke subtitles** from an audio file (mp3, wav, …) and a ZIP of keyframes. The ZIP came from the archived [ap-mv](https://github.com/shouni/ap-mv); you can also build one by hand (see [ZIP layout](#-zip-layout)). It can also burn subtitles onto a finished music video.
 
 ### 🧭 How beatmv works
 
@@ -288,6 +288,7 @@ python3 make_cover.py output/output.mp4 --title "Song Title"
 
 - **`--portrait` draws the same song in 9:16 for Shorts** (1080x1920 by default, `--scale 2` for 2160x3840). The header sits below the Shorts top bar and the timeline above the bottom UI. A lyric or translation that is still too wide at the smallest text size wraps into two rows (between words for English, between phrases for Japanese), and the rows fill one after the other. If the lyric and its translation together would reach the timeline, the block moves up by what would overlap.
 - **`--from` / `--to` render only part of the song**, in either layout: a few seconds to check a change without rendering the whole song in 4K, or the span of a Short. A clip cut out of the middle fades in over 0.08 s and out over 1.4 s (picture and audio); an end that coincides with the song's keeps the song's fade. The file is named after the span (`mv_<slug>_portrait_132-198.2.mp4`).
+- **`--workers N` sets how many frames are drawn at once** (default: one per CPU core). Fewer can be faster at 4K when memory is short.
 
 #### align_subtitles.py
 
