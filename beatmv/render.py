@@ -750,6 +750,11 @@ def render_video(song_dir, scale, portrait=False, clip=None, backdrop_hook=None,
          "-s", f"{C.W}x{C.H}", "-r", str(FPS), "-i", "-",
          # flat colours and outlines dominate, so tune for animation and leave headroom before YouTube re-encodes
          "-c:v", "libx264", "-preset", "slow", "-tune", "animation", "-crf", "16",
+         # level 5.1 (2026-12-20): at 4K "-tune animation" uses 6 reference frames, so x264 marked the stream
+         # level 6.0, which macOS's hardware decoder reads only sometimes: a 20 s clip with a backdrop hook gave
+         # 391 decode errors and stalled in QuickTime and Finder, a plain 10 s clip gave none. Capping the level
+         # keeps the tune with 5 references: no errors on either; the plain clip came out 11 % larger.
+         "-profile:v", "high", "-level:v", "5.1",
          "-pix_fmt", "yuv420p", silent],
         stdin=subprocess.PIPE,
     )
