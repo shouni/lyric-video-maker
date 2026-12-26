@@ -23,6 +23,9 @@ import burn_subs
 
 FIRST_SEG_MAX = 0.5
 FIRST_SEG_WIPE = 0.35
+LINE_LEAD = 0.25      # a line appears this long before it is sung (s)
+FADE_OUT = 0.3        # a line fades out over this at most (s)
+FADE_OUT_MIN = 0.12   # and over this at least, even while its last word is still being sung (s)
 
 
 def load_lines(ass_path, aligner):
@@ -70,16 +73,31 @@ def is_hook_line(text):
             and len(text.split()) <= HOOK_MAX_WORDS)
 
 
+def _line_end(lines, i, linger):
+    e = lines[i][2]
+    nxt = lines[i + 1][1] if i + 1 < len(lines) else math.inf
+    return max(min(nxt - LINE_LEAD, e + linger), e + 0.4)
+
+
 def current_line(lines, t, linger):
     """Index of the line on screen. It stays until just before the next line if that is close,
     otherwise until `linger` seconds after it is sung."""
     cur = None
-    for i, (_, s, e, _) in enumerate(lines):
-        nxt = lines[i + 1][1] if i + 1 < len(lines) else math.inf
-        end = max(min(nxt - 0.25, e + linger), e + 0.4)
-        if s - 0.25 <= t < end:
+    for i, (_, s, _, _) in enumerate(lines):
+        if s - LINE_LEAD <= t < _line_end(lines, i, linger):
             cur = i
     return cur
+
+
+def leave_opacity(lines, i, t, linger):
+    """Opacity of line i as it leaves: 1, then down to 0 by the moment it goes off screen, so the next line
+    fades in on an empty row. The fade waits until the line is sung; when the next line follows too closely
+    for that, it still takes FADE_OUT_MIN, because a cut in one frame reads as a flicker."""
+    stop = _line_end(lines, i, linger)
+    if i + 1 < len(lines):
+        stop = min(stop, lines[i + 1][1] - LINE_LEAD)   # the next line takes the row here
+    start = min(max(lines[i][2], stop - FADE_OUT), stop - FADE_OUT_MIN)
+    return min(1.0, max(0.0, (stop - t) / (stop - start)))
 
 
 def progress(segs, t):
