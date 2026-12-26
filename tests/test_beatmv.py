@@ -192,6 +192,35 @@ def test_line_disappears_during_a_long_gap():
     assert lyrics.current_line(lines, 19.9, 1.5) == 1, "the next line appears 0.25 s early"
 
 
+def test_line_fades_out_before_the_next_one_takes_its_place():
+    # the next line is on screen from its start - 0.25 s; the fade is over by then
+    lines = [("a", 0.0, 2.0, []), ("b", 3.0, 5.0, []), ("c", 5.0, 7.0, [])]
+    assert lyrics.leave_opacity(lines, 0, 2.44, 1.5) == 1.0
+    assert lyrics.leave_opacity(lines, 0, 2.6, 1.5) == pytest.approx(0.5)
+    assert lyrics.leave_opacity(lines, 0, 2.7499, 1.5) == pytest.approx(0.0, abs=1e-3)
+    assert lyrics.leave_opacity(lines, 1, 4.62, 1.5) == 1.0, "back to back: only a short fade, not 0.3 s"
+    assert lyrics.leave_opacity(lines, 1, 4.69, 1.5) == pytest.approx(0.5)
+    assert lyrics.leave_opacity(lines, 2, 8.19, 1.5) == 1.0
+    assert lyrics.leave_opacity(lines, 2, 8.35, 1.5) == pytest.approx(0.5), "the last line fades after lingering"
+
+
+def test_next_line_preview_fades_with_the_line(tmp_path):
+    from beatmv import render
+
+    C = render.configure(fixture_song(tmp_path), 1)
+    C.lines = [("la", 1.0, 2.0, [("la", 1.0, 2.0)]), ("na", 3.0, 4.0, [("na", 3.0, 4.0)])]
+    stop = 3.0 - lyrics.LINE_LEAD
+    y = C.LYRIC_Y + C.px(C.L.next_dy)
+
+    def brightest(t):
+        base = Image.new("RGBA", (C.W, C.H), (0, 0, 0, 255))
+        render.draw_lyrics(base, t)
+        return np.asarray(base.convert("RGB"))[y:y + C.px(C.L.next_font)].max()
+
+    assert brightest(stop - 0.5) == 255
+    assert brightest(stop - 0.01) < 40
+
+
 def test_srt_starts_at_first_sung_token_and_never_overlaps(tmp_path):
     lines = [("a", 0.0, 5.0, [("a", 1.2, 4.0)]), ("b", 5.0, 9.0, [("b", 4.6, 8.0)])]
     subs = lyrics.to_srt(lines, str(tmp_path / "x.srt"))

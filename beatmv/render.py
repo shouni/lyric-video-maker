@@ -9,7 +9,7 @@ Beats show only as local shapes (kick ring, percussion lines, beat squares, hit 
 
 - In sections without singing (instrumental in song.toml) the title takes the lyric's place;
   the last one adds the credit.
-- A lyric does not stay until the next line; it fades at most LINE_LINGER s after it is sung
+- A lyric does not stay until the next line; it fades out before the next one, at most LINE_LINGER s after it is sung
   (no old line during interludes).
 
 Every worker gets the same settings through configure() (macOS multiprocessing uses spawn, so module state
@@ -571,7 +571,8 @@ def draw_lyrics(base, t):
     px = C.px
     rows = line_images(i)
     s = C.lines[i][1]
-    appear = min(1.0, max(0.0, (t - (s - 0.25)) / 0.25))
+    appear = min(1.0, max(0.0, (t - (s - lyr.LINE_LEAD)) / lyr.LINE_LEAD))
+    alpha = appear * lyr.leave_opacity(C.lines, i, t, LINE_LINGER)
     dy = int(px(30) * (1 - ease_out(appear)))
     p = lyr.progress(C.lines[i][3], t)
 
@@ -596,12 +597,12 @@ def draw_lyrics(base, t):
             cut = int(prev + (nxt - prev) * (q - k))
             if cut > 0:
                 layer.alpha_composite(blue.crop((0, 0, cut, blue.height)), (0, 0))
-        base.alpha_composite(faded(layer, appear), ((C.W - white.width) // 2, y))
+        base.alpha_composite(faded(layer, alpha), ((C.W - white.width) // 2, y))
         y += white.height + gap
     bottom = y - gap
 
     if C.translation is not None:
-        draw_translation(base, trans, bottom, appear)
+        draw_translation(base, trans, bottom, alpha)
         return
     # the next line, small and faint (not across an interlude)
     if i + 1 < len(C.lines) and C.lines[i + 1][1] - t < 4.0:
@@ -615,7 +616,10 @@ def draw_lyrics(base, t):
         ny = C.LYRIC_Y + px(C.L.next_dy)
         if len(rows) > 1:  # a wrapped lyric reaches further down
             ny = max(ny, bottom + px(24))
-        ImageDraw.Draw(base).text(((C.W - f.getlength(nt)) / 2, ny), nt, font=f, fill=(255, 255, 255, 90))
+        # its own layer: text drawn straight onto the frame ignores the fill's alpha once the frame is made RGB
+        layer = Image.new("RGBA", (C.W, px(C.L.next_font) * 2), (255, 255, 255, 0))
+        ImageDraw.Draw(layer).text(((C.W - f.getlength(nt)) / 2, 0), nt, font=f, fill=WHITE + (255,))
+        base.alpha_composite(faded(layer, alpha), (0, ny))
 
 
 def translation_images(i):
@@ -640,7 +644,7 @@ def translation_images(i):
     return C.trans_cache[i]
 
 
-def draw_translation(base, rows, lyric_bottom, appear):
+def draw_translation(base, rows, lyric_bottom, alpha):
     """Show a line's translation (the row images from translation_images) under the lyric.
     It is not filled; it appears and disappears with the line
     (people read at different speeds).
@@ -649,7 +653,7 @@ def draw_translation(base, rows, lyric_bottom, appear):
     """
     y = int(lyric_bottom + C.px(TRANS_GAP))
     for im in rows:
-        base.alpha_composite(faded(im, appear), ((C.W - im.width) // 2, y))
+        base.alpha_composite(faded(im, alpha), ((C.W - im.width) // 2, y))
         y += im.height + C.px(ROW_GAP)
 
 
