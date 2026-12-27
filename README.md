@@ -90,6 +90,7 @@ It analyses the song and draws, frame by frame with Pillow, a ring that widens o
   - `wave = "off"`: no waveform, which would cross a scene's horizon.
   - `perc_lines = false`: no vertical lines opening from the centre on snare (percussion) hits. Without the waveform they float alone in the picture. The timeline still shows the hits.
   - `kick_ring`: the kick ring's brightness, as a multiple of the default (0 to 2, default 1). With the waveform off, the ring and the timeline are all that show the beat, so it can be made a little brighter.
+  - `lyric_y`: the height of the lyrics in landscape (330 to 800 of 1080 rows, default 740), for a scene with something to see where they stand, such as a road or a horizon. `[[0, 400], [57.5, 740]]` changes it on the way: a line keeps the height it started with, so nothing moves while it is shown.
 
 #### Lyric timing
 

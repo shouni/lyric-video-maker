@@ -169,6 +169,7 @@ class Ctx:
         px = self.px
         self.W, self.H = px(L.w), px(L.h)
         self.LYRIC_Y = px(L.lyric_y)
+        self.lyric_heights = None if portrait or song.lyric_y is None else [(t, px(y)) for t, y in song.lyric_y]
         self.WAVE_Y = px(L.wave_y)
         self.CENTER = (self.W // 2, self.WAVE_Y)
         self.RING_REACH = px(L.ring_reach)
@@ -224,6 +225,12 @@ class Ctx:
     def px(self, v):
         """Convert a design-px value (see Layout) to the render resolution."""
         return v * self.S
+
+    def lyric_y_at(self, t):
+        """Height of the lyrics' centre (px) for a line that starts at t."""
+        if self.lyric_heights is None:
+            return self.LYRIC_Y
+        return [y for start, y in self.lyric_heights if start <= max(t, 0)][-1]
 
     def _background(self):
         """Vertical gradient plus a faint grid (static; the song can turn the grid off)."""
@@ -557,11 +564,13 @@ def draw_instrumental(base, t):
     title = C.song.title
     d.text(((W - f.getlength(title)) / 2, px(40)), title, font=f, fill=C.pal.accent + (255,),
            stroke_width=px(6), stroke_fill=C.pal.outline)
+    # the title keeps one height, as a line does
+    span = max((s for s, _ in C.song.instrumental if s <= t), default=0.0)
     if t >= C.song.instrumental[-1][0] and C.song.credit:
         fc = C.f_credit
         credit = C.song.credit
         d.text(((W - fc.getlength(credit)) / 2, px(190)), credit, font=fc, fill=(255, 255, 255, 190))
-    base.alpha_composite(faded(layer, a), (0, C.LYRIC_Y - px(110)))
+    base.alpha_composite(faded(layer, a), (0, C.lyric_y_at(span) - px(110)))
 
 
 def draw_lyrics(base, t):
@@ -580,7 +589,8 @@ def draw_lyrics(base, t):
     block_h = sum(white.height for white, *_ in rows) + gap * (len(rows) - 1)
     trans = translation_images(i) if C.translation is not None and C.translation[i] else []
     trans_h = px(TRANS_GAP) + sum(im.height for im in trans) + gap * (len(trans) - 1) if trans else 0
-    top = C.LYRIC_Y - block_h // 2
+    lyric_y = C.lyric_y_at(s)
+    top = lyric_y - block_h // 2
     # A wrapped lyric over a wrapped translation is taller than the room above the timeline (portrait: a
     # two-row translation alone ends 21 px above the KICK label on one song). Move the whole block up by
     # what would overlap; the amount depends only on the line, so it does not move while the line is shown.
@@ -613,7 +623,7 @@ def draw_lyrics(base, t):
                 nt, "light", px(C.L.next_font), C.W - px(C.L.lyric_margin), px(24),
                 font_at=lambda sz: ImageFont.truetype(jp_font_path("light"), int(sz)))
         f = C.next_cache[i + 1]
-        ny = C.LYRIC_Y + px(C.L.next_dy)
+        ny = lyric_y + px(C.L.next_dy)
         if len(rows) > 1:  # a wrapped lyric reaches further down
             ny = max(ny, bottom + px(24))
         # its own layer: text drawn straight onto the frame ignores the fill's alpha once the frame is made RGB
