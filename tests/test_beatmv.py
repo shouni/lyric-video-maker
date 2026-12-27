@@ -457,6 +457,24 @@ def test_grid_kick_ring_and_perc_lines_keep_the_old_look_unless_set(tmp_path):
             songmod.load(write_song(tmp_path, **{key: bad}))
 
 
+def test_lyric_y_moves_the_lyrics_in_landscape_only(tmp_path):
+    from types import SimpleNamespace
+
+    from beatmv import render
+
+    assert songmod.load(write_song(tmp_path)).lyric_y is None, "existing songs keep the layout's height"
+    assert songmod.load(write_song(tmp_path, lyric_y="400")).lyric_y == [(0, 400)]
+    assert songmod.load(write_song(tmp_path, lyric_y="[[0, 400], [57.5, 740]]")).lyric_y == [(0, 400), (57.5, 740)]
+    for bad in ("400.5", "true", "100", "900", '"400"', "[]", "[400]", "[[5, 400]]",
+                "[[0, 400], [0, 740]]", "[[0, 400], [9, 740], [8, 400]]"):
+        with pytest.raises(ValueError, match="lyric_y"):
+            songmod.load(write_song(tmp_path, lyric_y=bad))
+    at = render.Ctx.lyric_y_at
+    assert at(SimpleNamespace(LYRIC_Y=1480, lyric_heights=None), 99) == 1480
+    ctx = SimpleNamespace(LYRIC_Y=1480, lyric_heights=[(0, 800), (57.5, 1480)])
+    assert [at(ctx, t) for t in (-0.2, 0, 57.4, 57.5, 200)] == [800, 800, 800, 1480, 1480]
+
+
 def test_hook_weight_eases_in_and_out_around_hook_lines(monkeypatch):
     from types import SimpleNamespace
 

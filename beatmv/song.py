@@ -54,6 +54,10 @@ class Song:
     # the faint square grid on the background. Off for a backdrop that draws its own scene (a street, a sky),
     # where the grid reads as graph paper over the picture
     grid: bool = True
+    # height of the lyrics' centre in the landscape layout, in its 1080 rows; None keeps the layout's own (740). For a
+    # backdrop with something to see there (a horizon, a road). [(from s, height), ...] changes it on the way; a line
+    # keeps the height it started with. Portrait is not affected
+    lyric_y: list[tuple[float, int]] | None = None
     # translation (a text file in song_dir, one line per subtitle line). When set, it is shown under each line
     # and the next-line preview is hidden
     translation: str = ""
@@ -68,6 +72,22 @@ class Song:
 def _repo_path(p):
     p = os.path.expanduser(p)
     return p if os.path.isabs(p) else os.path.join(REPO, p)
+
+
+def _lyric_heights(value):
+    """song.toml's lyric_y (one height, or [[from s, height], ...]) as [(from s, height), ...]; None when unset."""
+    if value is None:
+        return None
+    try:
+        steps = [(float(t), y) for t, y in (value if isinstance(value, list) else [[0, value]])]
+    except (TypeError, ValueError):
+        steps = []
+    times = [t for t, _ in steps]
+    heights_ok = all(type(y) is int and 330 <= y <= 800 for _, y in steps)
+    if not steps or times[0] != 0 or times != sorted(set(times)) or not heights_ok:
+        raise ValueError("lyric_y must be a whole number from 330 to 800, "
+                         f"or [[start s, height], ...] from 0 s on in order: {value!r}")
+    return steps
 
 
 def load(song_dir):
@@ -106,6 +126,8 @@ def load(song_dir):
     if not isinstance(grid, bool):
         raise ValueError(f"grid must be true or false: {grid!r}")
 
+    lyric_y = _lyric_heights(d.get("lyric_y"))
+
     duration = float(d["duration"])
     snare_rolls = [(float(a), float(b)) for a, b in d.get("snare_rolls", [])]
     for a, b in snare_rolls:
@@ -137,6 +159,7 @@ def load(song_dir):
         grid=grid,
         kick_ring=float(kick_ring),
         perc_lines=perc_lines,
+        lyric_y=lyric_y,
         translation=os.path.join(song_dir, d["translation"]) if d.get("translation") else "",
         snare_rolls=snare_rolls,
     )
